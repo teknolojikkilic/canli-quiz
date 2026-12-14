@@ -72,6 +72,7 @@ canvas#konfeti{position:fixed;inset:0;pointer-events:none;z-index:9}
   <div id="link" style="color:#94a3b8;font-size:14px"></div>
   <div><b id="oyuncuSayi">0</b> oyuncu</div>
   <div class="oyuncular" id="oyuncular"></div>
+  <div style="color:#94a3b8;font-size:13px">Bu sayfadan çıkarsan oda 5 dk seni bekler; geri dönünce kaldığın yerden devam.</div>
   <button id="baslaBtn" disabled>Başlat ▶</button>
 </section>
 
@@ -90,6 +91,7 @@ canvas#konfeti{position:fixed;inset:0;pointer-events:none;z-index:9}
   <h2>🏆 Sıralama</h2>
   <div class="tablo" id="sonTablo"></div>
   <button id="tekrarBtn" style="display:none">Tekrar oyna 🔁</button>
+  <button class="ikinci" id="kapatBtn" style="display:none">Odayı kapat</button>
 </section>
 
 <!-- OYUNCU: bekle -->
@@ -126,9 +128,9 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 let rol = null, sayac = null, benimIsim = '';
 
 function goster(id){ document.querySelectorAll('.ekran').forEach(e => e.classList.toggle('aktif', e.id === id)); }
-function geriSay(sure, cubuk, yazi){
+function geriSay(sure, cubuk, yazi, kalan = sure){
   clearInterval(sayac);
-  const bitis = Date.now() + sure * 1000;
+  const bitis = Date.now() + kalan * 1000;
   const c = $(cubuk); c.style.transition = 'width .1s linear';
   const tik = () => { const kalan = Math.max(0, bitis - Date.now()); c.style.width = (kalan / (sure * 1000) * 100) + '%';
     $(yazi).textContent = Math.ceil(kalan / 1000) + ' sn'; if (!kalan) clearInterval(sayac); };
@@ -145,27 +147,41 @@ $('isim').value = localStorage.getItem('quizIsim') || '';
 $('katilBtn').onclick = () => {
   const kod = $('kod').value.trim(), isim = $('isim').value.trim();
   if (!kod || !isim) { $('hata').textContent = 'Kod ve isim gerekli'; return; }
-  s.emit('katil', { kod, isim }, r => {
-    if (r.hata) { $('hata').textContent = r.hata; return; }
-    rol = 'oyuncu'; benimIsim = r.isim; localStorage.setItem('quizIsim', r.isim);
-    $('bilgi').textContent = r.isim; $('bekleYazi').textContent = 'Hazırsın, ' + r.isim + '!'; goster('e-bekle');
-  });
+  s.emit('katil', { kod, isim }, r => katildim(r, kod));
 };
+function katildim(r, kod){
+  if (r.hata) { oturumSil(); $('hata').textContent = r.hata; goster('e-ana'); return; }
+  rol = 'oyuncu'; benimIsim = r.isim; localStorage.setItem('quizIsim', r.isim);
+  oturumYaz({ rol, kod, isim: r.isim, jeton: r.jeton });
+  $('bilgi').textContent = r.isim; $('bekleYazi').textContent = 'Hazırsın, ' + r.isim + '!';
+  if (!document.querySelector('#e-osoru.aktif,#e-osonuc.aktif,#e-bitti.aktif')) goster('e-bekle');
+}
+// Oturum: sayfa yenilense ya da bağlantı kopsa da odaya geri dön
+const oturumOku = () => { try { return JSON.parse(localStorage.getItem('quizOturum')) } catch { return null } };
+const oturumYaz = o => { try { localStorage.setItem('quizOturum', JSON.stringify({ ...o, t: Date.now() })) } catch {} };
+const oturumSil = () => { try { localStorage.removeItem('quizOturum') } catch {} };
+s.on('connect', () => {
+  const o = oturumOku(); if (!o || Date.now() - o.t > 3 * 3600e3) return;
+  if (o.rol === 'host') s.emit('hostDon', o, r => { if (r.hata) { oturumSil(); if (rol === 'host') alertYok(r.hata); } else rol = 'host'; });
+  else if (o.rol === 'oyuncu') s.emit('katil', o, r => katildim(r, o.kod));
+});
 ['kod', 'isim'].forEach(i => $(i).addEventListener('keydown', e => e.key === 'Enter' && $('katilBtn').click()));
 
 // --- Host ---
 $('kurBtn').onclick = () => { rol = 'host'; s.emit('odaKur'); };
-s.on('odaKuruldu', ({ kod }) => {
+s.on('odaKuruldu', ({ kod, hostJeton }) => {
+  rol = 'host'; oturumYaz({ rol, kod, hostJeton });
   $('odaKodu').textContent = kod; $('bilgi').textContent = 'Oda ' + kod;
   $('link').textContent = location.origin + '/?kod=' + kod; goster('e-lobi');
 });
 s.on('oyuncular', l => {
   $('oyuncuSayi').textContent = l.length; $('baslaBtn').disabled = !l.length;
-  $('oyuncular').innerHTML = l.map(p => `<span>${esc(p.isim)}</span>`).join('');
+  $('oyuncular').innerHTML = l.map(p => `<span style="${p.bagli ? '' : 'opacity:.4'}">${esc(p.isim)}</span>`).join('');
 });
 $('baslaBtn').onclick = () => s.emit('basla');
 $('sonrakiBtn').onclick = () => s.emit('sonraki');
 $('tekrarBtn').onclick = () => s.emit('tekrar');
+$('kapatBtn').onclick = () => { s.emit('odaKapat'); alertYok(''); };
 s.on('cevapSayisi', d => $('hCevap').textContent = `${d.cevap}/${d.toplam} cevap`);
 
 // --- Ortak olaylar ---
@@ -174,13 +190,13 @@ s.on('soru', d => {
     $('hNo').textContent = `Soru ${d.no}/${d.toplam}`; $('hCevap').textContent = '0 cevap';
     $('hSoru').textContent = d.q; $('hTablo').innerHTML = ''; $('sonrakiBtn').style.display = 'none';
     $('hSiklar').innerHTML = d.o.map((o, i) => `<div class="sik s${i}"><i>${SEKIL[i]}</i><span>${esc(o)}</span><span class="sayi"></span></div>`).join('');
-    goster('e-hsoru'); geriSay(d.sure, 'hCubuk', 'hSure');
+    goster('e-hsoru'); geriSay(d.sure, 'hCubuk', 'hSure', d.kalan);
   } else if (rol === 'oyuncu') {
     $('oNo').textContent = `Soru ${d.no}/${d.toplam}`; $('oSoru').textContent = d.q;
     $('oSiklar').innerHTML = d.o.map((o, i) => `<button class="sik s${i}" data-i="${i}" title="${esc(o)}"><i>${SEKIL[i]}</i></button>`).join('');
     // Telefonda şık metinlerini de göster
     $('oSiklar').querySelectorAll('.sik').forEach((b, i) => { b.style.fontSize = '16px'; b.style.flexDirection = 'column'; b.insertAdjacentHTML('beforeend', `<span>${esc(d.o[i])}</span>`); b.onclick = () => s.emit('cevap', i); });
-    goster('e-osoru'); geriSay(d.sure, 'oCubuk', 'oSure');
+    goster('e-osoru'); geriSay(d.sure, 'oCubuk', 'oSure', d.kalan);
   }
 });
 s.on('cevapAlindi', () => {
@@ -203,12 +219,12 @@ s.on('benimSonucum', d => {
 });
 s.on('bitti', d => {
   clearInterval(sayac); tablo('sonTablo', d.siralama);
-  $('tekrarBtn').style.display = rol === 'host' ? '' : 'none'; goster('e-bitti');
+  $('tekrarBtn').style.display = $('kapatBtn').style.display = rol === 'host' ? '' : 'none'; goster('e-bitti');
   if (rol === 'host' || (d.siralama[0] && d.siralama[0].isim === benimIsim)) konfeti(250);
 });
 s.on('lobi', () => { if (rol === 'oyuncu') goster('e-bekle'); else if (rol === 'host') goster('e-lobi'); });
 s.on('odaKapandi', () => { alertYok('Sunucu odayı kapattı'); });
-function alertYok(m){ rol = null; $('hata').textContent = m; $('bilgi').textContent = ''; goster('e-ana'); }
+function alertYok(m){ rol = null; oturumSil(); $('hata').textContent = m; $('bilgi').textContent = ''; goster('e-ana'); }
 
 // --- Konfeti ---
 function konfeti(n = 120){
