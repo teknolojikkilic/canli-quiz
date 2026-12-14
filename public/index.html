@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Canlı Quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Poppins,system-ui,sans-serif;background:#0f172a;color:#f1f5f9;min-height:100dvh;display:flex;flex-direction:column}
+header{padding:14px 18px;font-weight:800;font-size:20px;display:flex;justify-content:space-between;align-items:center}
+header small{font-weight:600;color:#94a3b8;font-size:14px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:16px;text-align:center}
+.ekran{display:none;width:100%;max-width:900px;flex-direction:column;align-items:center;gap:16px}
+.ekran.aktif{display:flex}
+.kart{background:#1e293b;border-radius:18px;padding:24px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:40px;font-weight:800}
+h2{font-size:26px;font-weight:800}
+input{font-family:inherit;padding:14px;border-radius:12px;border:2px solid #334155;background:#0f172a;color:#fff;font-size:18px;text-align:center;width:100%}
+button{font-family:inherit;padding:14px 18px;border:0;border-radius:12px;background:#6366f1;color:#fff;font-weight:800;font-size:18px;cursor:pointer;transition:transform .1s}
+button:active{transform:scale(.97)}
+button.ikinci{background:#334155}
+.hata{color:#f87171;min-height:22px;font-size:14px}
+.kod{font-size:64px;font-weight:800;letter-spacing:6px;background:#1e293b;padding:8px 26px;border-radius:16px}
+.oyuncular{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.oyuncular span{background:#1e293b;padding:8px 14px;border-radius:999px;font-weight:600;animation:pop .3s}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.cubuk{width:100%;height:14px;background:#1e293b;border-radius:99px;overflow:hidden}
+.cubuk div{height:100%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);width:100%;transition:width linear}
+.soru{font-size:26px;font-weight:800;background:#fff;color:#0f172a;padding:20px;border-radius:16px;width:100%}
+.siklar{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.sik{display:flex;align-items:center;gap:12px;padding:20px 16px;border-radius:14px;font-size:20px;font-weight:600;text-align:left;color:#fff;min-height:84px}
+.sik i{font-style:normal;font-size:28px}
+.s0{background:#e21b3c}.s1{background:#1368ce}.s2{background:#d89e00}.s3{background:#26890c}
+.sik.soluk{opacity:.25}
+.sik .sayi{margin-left:auto;font-weight:800}
+.oyuncu-siklar .sik{justify-content:center;min-height:30vh;font-size:0}
+.oyuncu-siklar .sik i{font-size:64px}
+.buyuk{font-size:72px}
+.tablo{width:100%;max-width:500px;display:flex;flex-direction:column;gap:8px}
+.satir{display:flex;justify-content:space-between;background:#1e293b;padding:12px 16px;border-radius:12px;font-weight:600;font-size:18px}
+.satir:nth-child(1){background:#a16207}.satir:nth-child(2){background:#475569}.satir:nth-child(3){background:#7c2d12}
+.ust{display:flex;justify-content:space-between;width:100%;font-weight:600;color:#94a3b8}
+.sonuc-kutu{padding:30px;border-radius:20px;width:100%;max-width:380px}
+.dogru{background:#16a34a}.yanlis{background:#dc2626}.notr{background:#334155}
+canvas#konfeti{position:fixed;inset:0;pointer-events:none;z-index:9}
+@media(max-width:600px){.soru{font-size:20px}.sik{font-size:16px;min-height:70px}.kod{font-size:44px}h1{font-size:32px}}
+</style>
+</head>
+<body>
+<canvas id="konfeti"></canvas>
+<header>🎯 Canlı Quiz <small id="bilgi"></small></header>
+<main>
+
+<!-- Ana ekran -->
+<section class="ekran aktif" id="e-ana">
+  <h1>Canlı Quiz</h1>
+  <div class="kart">
+    <input id="kod" inputmode="numeric" maxlength="6" placeholder="Oda kodu">
+    <input id="isim" maxlength="16" placeholder="Adın">
+    <button id="katilBtn">Katıl</button>
+    <div class="hata" id="hata"></div>
+  </div>
+  <button class="ikinci" id="kurBtn">Oda kur (sunucu ekranı)</button>
+</section>
+
+<!-- HOST: lobi -->
+<section class="ekran" id="e-lobi">
+  <div>Katılmak için oda kodu:</div>
+  <div class="kod" id="odaKodu">------</div>
+  <div id="link" style="color:#94a3b8;font-size:14px"></div>
+  <div><b id="oyuncuSayi">0</b> oyuncu</div>
+  <div class="oyuncular" id="oyuncular"></div>
+  <button id="baslaBtn" disabled>Başlat ▶</button>
+</section>
+
+<!-- HOST: soru -->
+<section class="ekran" id="e-hsoru">
+  <div class="ust"><span id="hNo"></span><span id="hCevap"></span><span id="hSure"></span></div>
+  <div class="cubuk"><div id="hCubuk"></div></div>
+  <div class="soru" id="hSoru"></div>
+  <div class="siklar" id="hSiklar"></div>
+  <button id="sonrakiBtn" style="display:none">Sonraki ▶</button>
+  <div class="tablo" id="hTablo"></div>
+</section>
+
+<!-- HOST + OYUNCU: bitiş -->
+<section class="ekran" id="e-bitti">
+  <h2>🏆 Sıralama</h2>
+  <div class="tablo" id="sonTablo"></div>
+  <button id="tekrarBtn" style="display:none">Tekrar oyna 🔁</button>
+</section>
+
+<!-- OYUNCU: bekle -->
+<section class="ekran" id="e-bekle">
+  <div class="buyuk">⏳</div>
+  <h2 id="bekleYazi">Hazırsın!</h2>
+  <div style="color:#94a3b8">Oyunun başlamasını bekle…</div>
+</section>
+
+<!-- OYUNCU: cevapla -->
+<section class="ekran" id="e-osoru">
+  <div class="ust"><span id="oNo"></span><span id="oSure"></span></div>
+  <div class="cubuk"><div id="oCubuk"></div></div>
+  <div class="soru" id="oSoru"></div>
+  <div class="siklar oyuncu-siklar" id="oSiklar"></div>
+</section>
+
+<!-- OYUNCU: sonuç -->
+<section class="ekran" id="e-osonuc">
+  <div class="sonuc-kutu" id="oKutu">
+    <div class="buyuk" id="oIkon"></div>
+    <h2 id="oBaslik"></h2>
+    <div id="oDetay" style="margin-top:8px"></div>
+  </div>
+</section>
+
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const s = io();
+const $ = id => document.getElementById(id);
+const SEKIL = ['▲', '◆', '●', '■'];
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let rol = null, sayac = null, benimIsim = '';
+
+function goster(id){ document.querySelectorAll('.ekran').forEach(e => e.classList.toggle('aktif', e.id === id)); }
+function geriSay(sure, cubuk, yazi){
+  clearInterval(sayac);
+  const bitis = Date.now() + sure * 1000;
+  const c = $(cubuk); c.style.transition = 'none'; c.style.width = '100%';
+  requestAnimationFrame(() => { c.style.transition = `width ${sure}s linear`; c.style.width = '0%'; });
+  const tik = () => { const k = Math.max(0, Math.ceil((bitis - Date.now()) / 1000)); $(yazi).textContent = k + ' sn'; if (!k) clearInterval(sayac); };
+  tik(); sayac = setInterval(tik, 250);
+}
+function durdur(c){ clearInterval(sayac); const el = $(c); el.style.transition = 'none'; el.style.width = getComputedStyle(el).width; }
+function tablo(el, list){ $(el).innerHTML = list.map((p, i) => `<div class="satir"><span>${['🥇','🥈','🥉'][i] || (i + 1) + '.'} ${esc(p.isim)}</span><span>${p.puan}</span></div>`).join('') || '<div style="color:#94a3b8">Oyuncu yok</div>'; }
+
+// URL'de ?kod=123456 varsa doldur
+const q = new URLSearchParams(location.search).get('kod'); if (q) $('kod').value = q;
+$('isim').value = localStorage.getItem('quizIsim') || '';
+
+// --- Oyuncu ---
+$('katilBtn').onclick = () => {
+  const kod = $('kod').value.trim(), isim = $('isim').value.trim();
+  if (!kod || !isim) { $('hata').textContent = 'Kod ve isim gerekli'; return; }
+  s.emit('katil', { kod, isim }, r => {
+    if (r.hata) { $('hata').textContent = r.hata; return; }
+    rol = 'oyuncu'; benimIsim = r.isim; localStorage.setItem('quizIsim', r.isim);
+    $('bilgi').textContent = r.isim; $('bekleYazi').textContent = 'Hazırsın, ' + r.isim + '!'; goster('e-bekle');
+  });
+};
+['kod', 'isim'].forEach(i => $(i).addEventListener('keydown', e => e.key === 'Enter' && $('katilBtn').click()));
+
+// --- Host ---
+$('kurBtn').onclick = () => { rol = 'host'; s.emit('odaKur'); };
+s.on('odaKuruldu', ({ kod }) => {
+  $('odaKodu').textContent = kod; $('bilgi').textContent = 'Oda ' + kod;
+  $('link').textContent = location.origin + '/?kod=' + kod; goster('e-lobi');
+});
+s.on('oyuncular', l => {
+  $('oyuncuSayi').textContent = l.length; $('baslaBtn').disabled = !l.length;
+  $('oyuncular').innerHTML = l.map(p => `<span>${esc(p.isim)}</span>`).join('');
+});
+$('baslaBtn').onclick = () => s.emit('basla');
+$('sonrakiBtn').onclick = () => s.emit('sonraki');
+$('tekrarBtn').onclick = () => s.emit('tekrar');
+s.on('cevapSayisi', d => $('hCevap').textContent = `${d.cevap}/${d.toplam} cevap`);
+
+// --- Ortak olaylar ---
+s.on('soru', d => {
+  if (rol === 'host') {
+    $('hNo').textContent = `Soru ${d.no}/${d.toplam}`; $('hCevap').textContent = '0 cevap';
+    $('hSoru').textContent = d.q; $('hTablo').innerHTML = ''; $('sonrakiBtn').style.display = 'none';
+    $('hSiklar').innerHTML = d.o.map((o, i) => `<div class="sik s${i}"><i>${SEKIL[i]}</i><span>${esc(o)}</span><span class="sayi"></span></div>`).join('');
+    goster('e-hsoru'); geriSay(d.sure, 'hCubuk', 'hSure');
+  } else if (rol === 'oyuncu') {
+    $('oNo').textContent = `Soru ${d.no}/${d.toplam}`; $('oSoru').textContent = d.q;
+    $('oSiklar').innerHTML = d.o.map((o, i) => `<button class="sik s${i}" data-i="${i}" title="${esc(o)}"><i>${SEKIL[i]}</i></button>`).join('');
+    // Telefonda şık metinlerini de göster
+    $('oSiklar').querySelectorAll('.sik').forEach((b, i) => { b.style.fontSize = '16px'; b.style.flexDirection = 'column'; b.insertAdjacentHTML('beforeend', `<span>${esc(d.o[i])}</span>`); b.onclick = () => s.emit('cevap', i); });
+    goster('e-osoru'); geriSay(d.sure, 'oCubuk', 'oSure');
+  }
+});
+s.on('cevapAlindi', () => {
+  durdur('oCubuk');
+  $('oKutu').className = 'sonuc-kutu notr'; $('oIkon').textContent = '🤞'; $('oBaslik').textContent = 'Cevap alındı!'; $('oDetay').textContent = 'Diğerleri bekleniyor…'; goster('e-osonuc');
+});
+s.on('sonuc', d => {
+  if (rol !== 'host') return;
+  durdur('hCubuk'); $('hSure').textContent = '';
+  $('hSiklar').querySelectorAll('.sik').forEach((el, i) => { if (i !== d.dogru) el.classList.add('soluk'); else el.querySelector('i').textContent = '✔'; el.querySelector('.sayi').textContent = d.dagilim[i]; });
+  tablo('hTablo', d.siralama);
+  $('sonrakiBtn').textContent = d.son ? 'Sonuçları göster 🏆' : 'Sonraki ▶'; $('sonrakiBtn').style.display = '';
+});
+s.on('benimSonucum', d => {
+  durdur('oCubuk');
+  if (d.dogru) { $('oKutu').className = 'sonuc-kutu dogru'; $('oIkon').textContent = '🎉'; $('oBaslik').textContent = 'Doğru! +' + d.kazanilan; konfeti(); }
+  else { $('oKutu').className = 'sonuc-kutu yanlis'; $('oIkon').textContent = d.cevapladi ? '❌' : '⌛'; $('oBaslik').textContent = d.cevapladi ? 'Yanlış' : 'Süre doldu'; }
+  $('oDetay').innerHTML = `Toplam: <b>${d.puan}</b> · ${d.sira}. sıradasın` + (d.seri > 1 ? ` · 🔥 ${d.seri} seri` : '');
+  goster('e-osonuc');
+});
+s.on('bitti', d => {
+  clearInterval(sayac); tablo('sonTablo', d.siralama);
+  $('tekrarBtn').style.display = rol === 'host' ? '' : 'none'; goster('e-bitti');
+  if (rol === 'host' || (d.siralama[0] && d.siralama[0].isim === benimIsim)) konfeti(250);
+});
+s.on('lobi', () => { if (rol === 'oyuncu') goster('e-bekle'); else if (rol === 'host') goster('e-lobi'); });
+s.on('odaKapandi', () => { alertYok('Sunucu odayı kapattı'); });
+function alertYok(m){ rol = null; $('hata').textContent = m; $('bilgi').textContent = ''; goster('e-ana'); }
+
+// --- Konfeti ---
+function konfeti(n = 120){
+  const c = $('konfeti'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
+  const renk = ['#e21b3c', '#1368ce', '#d89e00', '#26890c', '#fff', '#a855f7'];
+  const p = Array.from({ length: n }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * .5, vx: (Math.random() - .5) * 4, vy: 2 + Math.random() * 4, r: Math.random() * 6, d: Math.random() * 6 + 4, c: renk[Math.random() * renk.length | 0] }));
+  let t = 0; (function ciz(){ x.clearRect(0, 0, c.width, c.height);
+    p.forEach(k => { k.x += k.vx; k.y += k.vy; k.r += .1; x.save(); x.translate(k.x, k.y); x.rotate(k.r); x.fillStyle = k.c; x.fillRect(-k.d / 2, -k.d / 4, k.d, k.d / 2); x.restore(); });
+    if (++t < 180) requestAnimationFrame(ciz); else x.clearRect(0, 0, c.width, c.height); })();
+}
+</script>
+</body>
+</html>
