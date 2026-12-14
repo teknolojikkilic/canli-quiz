@@ -44,6 +44,10 @@ button.ikinci{background:#334155}
 .ust{display:flex;justify-content:space-between;width:100%;font-weight:600;color:#94a3b8}
 .sonuc-kutu{padding:30px;border-radius:20px;width:100%;max-width:380px}
 .dogru{background:#16a34a}.yanlis{background:#dc2626}.notr{background:#334155}
+.ayar{max-width:520px;text-align:left}
+.ayar label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;color:#cbd5e1}
+select,textarea{font-family:inherit;padding:12px;border-radius:12px;border:2px solid #334155;background:#0f172a;color:#fff;font-size:15px;width:100%}
+textarea{resize:vertical;margin-bottom:6px}
 canvas#konfeti{position:fixed;inset:0;pointer-events:none;z-index:9}
 @media(max-width:600px){.soru{font-size:20px}.sik{font-size:16px;min-height:70px}.kod{font-size:44px}h1{font-size:32px}}
 </style>
@@ -73,6 +77,17 @@ canvas#konfeti{position:fixed;inset:0;pointer-events:none;z-index:9}
   <div><b id="oyuncuSayi">0</b> oyuncu</div>
   <div class="oyuncular" id="oyuncular"></div>
   <div style="color:#94a3b8;font-size:13px">Bu sayfadan çıkarsan oda 5 dk seni bekler; geri dönünce kaldığın yerden devam.</div>
+  <div class="kart ayar">
+    <label>Soru seti
+      <select id="setSec"><option value="hazir">Hazır: Genel Kültür + Teknoloji (10 soru)</option><option value="ozel">Kendi sorularım</option></select></label>
+    <div id="ozelAlan" style="display:none">
+      <textarea id="ozelMetin" rows="7" placeholder="Her satıra bir soru:&#10;Soru | Doğru cevap | Yanlış | Yanlış | Yanlış&#10;&#10;Örnek:&#10;2+2 kaç eder? | 4 | 3 | 5 | 22&#10;Gökyüzü ne renk? | Mavi | Yeşil"></textarea>
+      <div style="font-size:12px;color:#94a3b8;text-align:left">İlk yazılan cevap doğrudur, şıklar oyunda karışır. 2-4 şık, en fazla 50 soru.</div>
+    </div>
+    <label>Soru süresi
+      <select id="sureSec"><option value="10">10 sn</option><option value="20" selected>20 sn</option><option value="30">30 sn</option><option value="60">60 sn</option></select></label>
+  </div>
+  <div class="hata" id="hostHata"></div>
   <button id="baslaBtn" disabled>Başlat ▶</button>
 </section>
 
@@ -178,7 +193,15 @@ s.on('oyuncular', l => {
   $('oyuncuSayi').textContent = l.length; $('baslaBtn').disabled = !l.length;
   $('oyuncular').innerHTML = l.map(p => `<span style="${p.bagli ? '' : 'opacity:.4'}">${esc(p.isim)}</span>`).join('');
 });
-$('baslaBtn').onclick = () => s.emit('basla');
+try { $('ozelMetin').value = localStorage.getItem('quizOzel') || ''; $('setSec').value = localStorage.getItem('quizSet') || 'hazir'; $('sureSec').value = localStorage.getItem('quizSure') || '20'; } catch {}
+const setGoster = () => $('ozelAlan').style.display = $('setSec').value === 'ozel' ? '' : 'none'; setGoster();
+$('setSec').onchange = setGoster;
+$('baslaBtn').onclick = () => {
+  const ozel = $('setSec').value === 'ozel', sure = $('sureSec').value;
+  try { localStorage.setItem('quizOzel', $('ozelMetin').value); localStorage.setItem('quizSet', $('setSec').value); localStorage.setItem('quizSure', sure); } catch {}
+  $('hostHata').textContent = '';
+  s.emit('basla', { sure, ozel: ozel ? $('ozelMetin').value : null }, r => { if (r?.hata) $('hostHata').textContent = r.hata; });
+};
 $('sonrakiBtn').onclick = () => s.emit('sonraki');
 $('tekrarBtn').onclick = () => s.emit('tekrar');
 $('kapatBtn').onclick = () => { s.emit('odaKapat'); alertYok(''); };

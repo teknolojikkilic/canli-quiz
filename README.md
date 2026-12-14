@@ -14,6 +14,17 @@ npm install
 npm start   # http://localhost:3000
 ```
 
-Sorular `questions.js` içinde (Genel Kültür + Teknoloji, her oyunda rastgele 10 tanesi).
+## Kendi sorularınla oyna
+Oda kurunca **Soru seti → Kendi sorularım** seç, her satıra bir soru yaz:
+```
+Soru | Doğru cevap | Yanlış | Yanlış | Yanlış
+2+2 kaç eder? | 4 | 3 | 5 | 22
+Gökyüzü ne renk? | Mavi | Yeşil
+```
+İlk cevap doğrudur, şıklar oyunda karışır (2-4 şık, en fazla 50 soru). Süre 10/20/30/60 sn seçilebilir.
+
+Hazır set `questions.js` içinde (Genel Kültür + Teknoloji, her oyunda rastgele 10 tanesi).
+
+Oda kuran ya da oyuncu sayfadan çıkarsa / sayfayı yenilerse kaldığı yerden devam eder; oda sahibi 5 dk dönmezse oda kapanır.
 
 Fikir ve tasarım: 2 · Kod: 1
